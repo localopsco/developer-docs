@@ -10,15 +10,17 @@ mode: center
 
 A redesigned Home and faster pages across the console. 🚀
 
-### UI updates
+### New bird's-eye view
 
-#### A new Home
+Home now shows you everything you run, at a glance. Click **Home** in the sidebar to see it.
 
 ![New Home, annotated: today's greeting, what needs you, deploys by the hour, key numbers, where your environments run and what just shipped](./images/2026/home-dec-4-26.png)
 
-- **Today's deployments** - deployments and failures today, hour by hour, compared with yesterday.
-- **Region map** - a pin for each city where your environments run. Pins turn red on failures, blue while deploying and
-  green when all is well. Hover one to see its environments and any problems.
+- **Fix what's broken first** - failed deploys wait for you at the top, one click from their details.
+- **Feel the pulse of your day** - see when your team ships and when things fail, hour by hour.
+- **Know where you stand** - how much you run, what's deploying right now, and how today compares with yesterday.
+- **Spot trouble by location** - see where your environments run and which ones need a look.
+- **Catch up on what shipped** - the latest deploys across all your environments, newest first.
 
 Teams deploying [Docker images](/environment/services/docker) or [Helm charts](/environment/services/helm-charts) now
 get the dashboard as soon as they have a service.
@@ -37,12 +39,11 @@ get the dashboard as soon as they have a service.
 
 ### Hardening for the post-quantum era (coming soon)
 
-Post-quantum cryptography is on every security team's radar, and we're hardening your platform's encryption as the new
-standards land. Coming up first: the auto-renewing SSL certificates we provision for all your services will move to
-ECDSA P-384 keys, a stronger curve than the common P-256. They'll switch over as they renew, with nothing to change on
-your side. See [Encryption in transit](/environment/security#encryption-in-transit), and Cloudflare's
-[What is post-quantum cryptography?](https://www.cloudflare.com/learning/ssl/quantum/what-is-post-quantum-cryptography/)
-for background.
+Quantum computers could one day break today's encryption standards, so we're hardening your platform's encryption
+ahead of time. Up next: the auto-renewing SSL certificates we provision for your services move to stronger ECDSA P-384
+keys as they renew. Nothing to change on your side. See
+[Encryption in transit](/environment/security#encryption-in-transit) and
+[What is post-quantum cryptography?](https://www.cloudflare.com/learning/ssl/quantum/what-is-post-quantum-cryptography/).
 
 ### Others
 
