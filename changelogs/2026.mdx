@@ -8,7 +8,7 @@ mode: center
 
 ## New Home, faster console
 
-A redesigned Home and environment overview, and faster pages across the console. 🚀
+A redesigned Home and faster pages across the console. 🚀
 
 ### UI updates
 
@@ -23,22 +23,6 @@ A redesigned Home and environment overview, and faster pages across the console.
 Teams deploying [Docker images](/environment/services/docker) or [Helm charts](/environment/services/helm-charts) now
 get the dashboard as soon as they have a service.
 
-#### A new environment overview
-
-![New environment overview, annotated: health, running services, recent deployments, nodes, network, cloud account, security and CLI](./images/2026/environment-overview-dec-4-26.png)
-
-An environment's **Overview** tab now shows everything about it on one screen:
-
-- **Services** - how many are healthy, deleting or not running, with each service's type and status.
-- **Deployments & ops** - what's deploying now, ops in progress, when it was last deployed, and recent deployments with
-  their commit and author.
-- **Compute** - each node group's node type, capacity type, min/max count and running nodes.
-- **Network** - VPC, CIDR, subnets, NAT IPs and load balancer, ready to copy.
-- **Cloud account** - cloud connection, region, who created the environment and its cloud resource tags.
-- **Security** - encryption at rest and in transit, and the environment's IAM role.
-- **Connect via CLI** - copy-ready commands to log in, set up kubeconfig and open the environment in k9s. See
-  [CLI usage](/cli/usage#monitor-pods-faster-than-kubectl-with-k9s).
-
 #### Smaller fixes
 
 - **Create environment** now preselects your first connected cloud account. See
@@ -50,6 +34,15 @@ An environment's **Overview** tab now shows everything about it on one screen:
 
 - Home, the sidebar, and the **Overview** and **Deployments** tabs load only what they show, so they're faster.
 - Service lists and service details load faster, especially in environments with many services.
+
+### Hardening for the post-quantum era (coming soon)
+
+Post-quantum cryptography is on every security team's radar, and we're hardening your platform's encryption as the new
+standards land. Coming up first: the auto-renewing SSL certificates we provision for all your services will move to
+ECDSA P-384 keys, a stronger curve than the common P-256. They'll switch over as they renew, with nothing to change on
+your side. See [Encryption in transit](/environment/security#encryption-in-transit), and Cloudflare's
+[What is post-quantum cryptography?](https://www.cloudflare.com/learning/ssl/quantum/what-is-post-quantum-cryptography/)
+for background.
 
 ### Others
 
