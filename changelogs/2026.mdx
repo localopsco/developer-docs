@@ -1,8 +1,69 @@
 ---
-title: '2026'
-description: Updates and improvements of year 2026
+title: 'Your developer platform, updated every week'
+description: 'A log of all our updates as we ship. See our [roadmap](https://github.com/orgs/localopsco/projects/9).'
 mode: center
 ---
+
+<Update label="December 4, 2026">
+
+## New Home, faster console
+
+A redesigned Home and environment overview, and faster pages across the console. 🚀
+
+### UI updates
+
+#### A new Home
+
+![New Home, annotated: today's greeting, what needs you, deploys by the hour, key numbers, where your environments run and what just shipped](./images/2026/home-dec-4-26.png)
+
+- **Today's deployments** - deployments and failures today, hour by hour, compared with yesterday.
+- **Region map** - a pin for each city where your environments run. Pins turn red on failures, blue while deploying and
+  green when all is well. Hover one to see its environments and any problems.
+
+Teams deploying [Docker images](/environment/services/docker) or [Helm charts](/environment/services/helm-charts) now
+get the dashboard as soon as they have a service.
+
+#### A new environment overview
+
+![New environment overview, annotated: health, running services, recent deployments, nodes, network, cloud account, security and CLI](./images/2026/environment-overview-dec-4-26.png)
+
+An environment's **Overview** tab now shows everything about it on one screen:
+
+- **Services** - how many are healthy, deleting or not running, with each service's type and status.
+- **Deployments & ops** - what's deploying now, ops in progress, when it was last deployed, and recent deployments with
+  their commit and author.
+- **Compute** - each node group's node type, capacity type, min/max count and running nodes.
+- **Network** - VPC, CIDR, subnets, NAT IPs and load balancer, ready to copy.
+- **Cloud account** - cloud connection, region, who created the environment and its cloud resource tags.
+- **Security** - encryption at rest and in transit, and the environment's IAM role.
+- **Connect via CLI** - copy-ready commands to log in, set up kubeconfig and open the environment in k9s. See
+  [CLI usage](/cli/usage#monitor-pods-faster-than-kubectl-with-k9s).
+
+#### Smaller fixes
+
+- **Create environment** now preselects your first connected cloud account. See
+  [Create an environment](/environment/create).
+- Long image tags no longer overflow service tiles, and the [Secrets](/environment/services/secrets) override notice is
+  quieter.
+
+### Performance updates
+
+- Home, the sidebar, and the **Overview** and **Deployments** tabs load only what they show, so they're faster.
+- Service lists and service details load faster, especially in environments with many services.
+
+### Others
+
+- **Custom metrics from workers** - the `metrics` block in `ops.json` now works for
+  [workers](/environment/services/workers) too. See [How to instrument](/environment/services/instrument-service).
+- **No duplicate log lines** - each log line now shows up once in [Grafana](/environment/monitoring/logs).
+- **Audit log** - now records Helm chart generation, license token creation and autoscaling changes. See
+  [Audit logs](/team/audit-logs).
+- **p95 billing** - organizations billed on p95 now see p95 usage for each project.
+- **Security hardening** - fixes from a recent third-party security review. No action needed.
+
+Questions? Email us at support@localops.co or ping us in your Slack Connect support channel.
+
+</Update>
 
 <Update label="November 26, 2026">
 
