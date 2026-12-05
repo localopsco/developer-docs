@@ -14,6 +14,7 @@ Using service configuration `ops.json`, you can spin up
 - Health checks
 - Cloud dependencies like S3, RDS, SQS queue, etc
 - Volumes - scratch space, durable disks and secret files
+- Custom metrics scraped into Prometheus and Grafana
 - Sidecar containers
 - and more..
 
@@ -428,6 +429,42 @@ volume.
 
 See [Autoscaling](/environment/services/autoscaling) for the full guidance - schedules, the replica bounds, setting the
 same config from the console instead, and what gets clamped rather than failing your deployment.
+
+## Metrics
+
+Every environment comes with Prometheus and Grafana built in. If your service exposes custom metrics in the Prometheus
+format, add a `metrics` block so Prometheus scrapes them:
+
+```json
+{
+  "metrics": {
+    "port": 9090,
+    "endpoint": "/metrics",
+    "interval": 15
+  }
+}
+```
+
+| Field      | Description                                            |
+| ---------- | ------------------------------------------------------ |
+| `port`     | Port your service serves metrics on.                   |
+| `endpoint` | Path that returns metrics, like `/metrics`.            |
+| `interval` | How often Prometheus scrapes the endpoint, in seconds. |
+
+Declare all three fields. Metrics then show up in your environment's
+[Grafana dashboards](/environment/monitoring/metrics) next to built-in ones.
+
+`metrics` works for [web](/environment/services/web), [internal](/environment/services/internal) and
+[worker](/environment/services/workers) services. Crons and jobs don't run long enough to be scraped, so a `metrics`
+block on them is ignored. If the block is ignored, or is missing a field, the deployment log tells you.
+
+<Note>
+  Don't set `interval` too low, like 1 second. Your service could end up busy answering scrapes instead of real
+  requests.
+</Note>
+
+See [How to instrument](/environment/services/instrument-service) to expose metrics from your code, with guides for
+Java, Python, Node.js, Go, .NET and Erlang.
 
 ## BEAM clustering
 
@@ -1247,6 +1284,11 @@ Here's a comprehensive `ops.json` example:
 {
   "beam_cluster_id": "myapp",
   "deploy_timeout": 900,
+  "metrics": {
+    "port": 9090,
+    "endpoint": "/metrics",
+    "interval": 15
+  },
   "autoscaling": {
     "max_replicas": 10,
     "target_cpu": 70,
