@@ -456,7 +456,8 @@ Declare all three fields. Metrics then show up in your environment's
 
 `metrics` works for [web](/environment/services/web), [internal](/environment/services/internal) and
 [worker](/environment/services/workers) services. Crons and jobs don't run long enough to be scraped, so a `metrics`
-block on them is ignored. If the block is ignored, or is missing a field, the deployment log tells you.
+block on them is ignored. If the block is ignored, is missing a field or has a zero or negative value, the deployment
+log tells you.
 
 <Note>
   Don't set `interval` too low, like 1 second. Your service could end up busy answering scrapes instead of real
