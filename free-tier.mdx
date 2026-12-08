@@ -1,0 +1,227 @@
+---
+title: Free tier
+description: Manage 2 small environments for free
+---
+
+LocalOps has one plan: pay as you go. Every organization starts on the free tier. It has no time limit, needs no credit
+card, and doesn't depend on a partner code or a startup program.
+
+<Note>Prices and quotas on this page match [localops.co/pricing](https://localops.co/pricing).</Note>
+
+## What's included
+
+Each month, your organization gets these for free:
+
+| Resource | Free every month | Roughly equals                           |
+| -------- | ---------------- | ---------------------------------------- |
+| Compute  | 8,760 vCPU-hours | 12 vCPUs running around the clock        |
+| Memory   | 17,520 GB-hours  | 24 GB of memory running around the clock |
+
+That's enough for two [default environments](#what-a-default-environment-costs), such as staging and production, running
+all month.
+
+The quota is the only limit. Every organization, free or paid, also gets:
+
+- Unlimited users, environments and services
+- Preview environments for pull requests
+- Build and deploy from GitHub, GitLab, Docker registries or Helm repositories
+- Versioned Helm charts
+- Single sign-on (SSO) and audit logs
+- Standard support: email and chat, 12-hour response, EST and IST hours
+
+The quota resets every month. Unused hours don't carry over.
+
+## How usage is metered
+
+LocalOps meters the vCPUs and memory of the nodes it manages in your cloud account, by the hour. Usage is added up
+across all your projects and environments. You can see it in **Settings** in the console.
+
+Above the free quota, you pay list price:
+
+| Resource | Price per hour           | Per month, at 720 hours |
+| -------- | ------------------------ | ----------------------- |
+| vCPU     | $0.0145834 per vCPU-hour | $10.50 per vCPU         |
+| Memory   | $0.0076389 per GB-hour   | $5.50 per GB            |
+
+## What a default environment costs
+
+You get two bills. LocalOps bills you for the platform, and your cloud provider bills you for the infrastructure in your
+account. LocalOps never marks up cloud spend.
+
+**Your total cost = your AWS bill + your LocalOps bill.**
+
+By default, a new LocalOps environment on AWS runs 3 × `t3.medium` nodes (2 vCPU and 4 GB each). That's 6 vCPU and 12 GB
+in total. Each environment also gets its own VPC, Kubernetes cluster, NAT gateway, load balancer and monitoring stack.
+See [what's inside an environment](/environment/inside).
+
+### LocalOps
+
+| Resource   | Used in a 730-hour month | Share of the free quota |
+| ---------- | ------------------------ | ----------------------- |
+| vCPU-hours | 6 × 730 = 4,380          | 50%                     |
+| GB-hours   | 12 × 730 = 8,760         | 50%                     |
+
+One default environment uses half the free quota, so two run for free.
+
+### AWS
+
+AWS on-demand prices in `us-east-1`, for a 730-hour month:
+
+| Item                | What it is                                             | Per month |
+| ------------------- | ------------------------------------------------------ | --------- |
+| 3 × `t3.medium` EC2 | Kubernetes nodes, $0.0416 per hour each                | $91.10    |
+| 3 × 20 GB EBS `gp3` | Node disks, $0.08 per GB-month                         | $4.80     |
+| EKS control plane   | Managed Kubernetes, $0.10 per hour                     | $73.00    |
+| NAT gateway         | Outbound internet for private subnets, $0.045 per hour | $32.85    |
+| Load balancer       | Inbound traffic, $0.0225 per hour                      | $16.43    |
+| Public IPv4 address | NAT gateway's static IP, $0.005 per hour               | $3.65     |
+| **Total**           |                                                        | **~$222** |
+
+AWS also charges by usage for data transfer, NAT gateway data processing, load balancer capacity units, and disk volumes
+your services and monitoring create. Anything you declare in `ops.json`, like RDS or ElastiCache, is billed by AWS too.
+Prices vary by region. Use the [AWS Pricing Calculator](https://calculator.aws/) for your exact setup.
+
+<Tip>
+  Startup cloud credits from AWS, Google Cloud or Azure pay your cloud bill. Combined with the free tier, you can run
+  staging and production for $0 while the credits last. See the [startup program](https://localops.co/startup-program).
+</Tip>
+
+## Examples
+
+All examples use default environments, a 730-hour month and AWS prices in `us-east-1`.
+
+### Staging and production: LocalOps is free
+
+Two default environments running all month = 12 vCPU and 24 GB.
+
+|            | Used              | Free quota | LocalOps |
+| ---------- | ----------------- | ---------- | -------- |
+| vCPU-hours | 12 × 730 = 8,760  | 8,760      | $0       |
+| GB-hours   | 24 × 730 = 17,520 | 17,520     | $0       |
+
+| Bill      | Per month           |
+| --------- | ------------------- |
+| LocalOps  | $0                  |
+| AWS       | 2 × $221.83 = ~$444 |
+| **Total** | **~$444**           |
+
+This uses the whole free quota.
+
+### Staging, production and a demo environment: LocalOps is not free
+
+You add a third default environment, for example to demo to customers. Now you run 18 vCPU and 36 GB.
+
+|            | Used              | Free quota | Over  | LocalOps                    |
+| ---------- | ----------------- | ---------- | ----- | --------------------------- |
+| vCPU-hours | 18 × 730 = 13,140 | 8,760      | 4,380 | 4,380 × $0.0145834 = $63.88 |
+| GB-hours   | 36 × 730 = 26,280 | 17,520     | 8,760 | 8,760 × $0.0076389 = $66.92 |
+
+| Bill      | Per month           |
+| --------- | ------------------- |
+| LocalOps  | $130.79             |
+| AWS       | 3 × $221.83 = ~$665 |
+| **Total** | **~$796**           |
+
+You pay LocalOps only for the hours above the free quota. Here, that's exactly one environment's worth.
+
+### A short evaluation: LocalOps is free
+
+You create one default environment, try it out for 40 hours, then [delete it](/environment/delete).
+
+|            | Used          | Free quota | LocalOps |
+| ---------- | ------------- | ---------- | -------- |
+| vCPU-hours | 6 × 40 = 240  | 8,760      | $0       |
+| GB-hours   | 12 × 40 = 480 | 17,520     | $0       |
+
+| Bill      | Total for 40 hours               |
+| --------- | -------------------------------- |
+| LocalOps  | $0                               |
+| AWS       | about $0.30 per hour × 40 = ~$12 |
+| **Total** | **~$12**                         |
+
+Deleting the environment removes its cloud resources too, so AWS stops charging for them.
+
+## Supported clouds and regions
+
+Your environments run in the cloud account and region you pick.
+
+- **AWS**: every region where EKS is available, including opt-in regions. For example, `eu-west-2` (London) and
+  `eu-central-1` (Frankfurt).
+- **Google Cloud**: every region where GKE is available. For example, `europe-west2` (London).
+
+See [Compatibility](/compatibility) for the full list.
+
+## Access LocalOps needs
+
+You keep ownership of your cloud account and your code.
+
+**Cloud account.** We recommend connecting a new, empty AWS account or Google Cloud project, so LocalOps is kept away
+from anything else you run.
+
+- **AWS**: a CloudFormation stack creates an IAM role that LocalOps assumes through OIDC. There are no long-lived keys.
+  Each session's credentials expire in about an hour. The default setup gives administrator access. You can see the
+  [minimum permissions](/accounts/aws#permissions-required) needed. To run with fewer, email support@localops.co.
+- **Google Cloud**: a Terraform script creates a service account with the `Owner` role on the project you pick. Access
+  is keyless, through OIDC. See [Connect GCP](/accounts/gcp).
+
+**Code.** LocalOps needs [read-only access](/accounts/connect-github) to the repositories you choose. GitLab works too.
+Your code stays in GitHub or GitLab.
+
+**People.** Give your team [roles](/team/understanding-roles) and use
+[protected environments](/environment/protected-environments) to limit who can change what. Every change is recorded in
+the [audit log](/team/audit-logs).
+
+## Keep spend under control
+
+Most spend comes from the nodes running in your environments. You decide how many there are.
+
+- **Set node limits.** Each node group has a minimum and maximum number of nodes. Autoscaling can't go past the maximum.
+  See [Autoscaling](/environment/services/autoscaling#where-the-new-pods-run).
+- **Scale to zero.** Custom node groups with no services on them scale down to zero nodes.
+- **Delete what you don't need.** [Deleting an environment](/environment/delete) removes its cluster and cloud
+  resources. Both LocalOps metering and your cloud bill stop.
+- **Watch usage.** You can see metered usage in **Settings** in the console.
+- **Set cloud budgets.** Use AWS Budgets or Google Cloud budget alerts to get notified about your cloud bill.
+
+## Offboarding and revoking access
+
+You can stop using LocalOps at any time. You can cancel from the console. Do any of these, in any order:
+
+1. **Remove people.** [Remove a user](/team/remove-user) and they lose access straight away.
+2. **Delete environments.** [Delete each environment](/environment/delete) to remove its cloud resources. To keep the
+   infrastructure and run it yourself, [eject](/environment/eject) instead.
+3. **Disconnect the cloud account.** Delete the connection in LocalOps. Then delete the CloudFormation stack on AWS
+   ([steps](/accounts/aws#deleting-connections)), or remove the service account on Google Cloud. LocalOps then has no
+   access to your account.
+4. **Disconnect your code.** Uninstall the LocalOps app from your GitHub organization, or revoke the GitLab connection.
+5. **Delete your LocalOps account.** Email privacy@localops.co. We delete your account data within 30 days.
+
+## Data processing
+
+- Your application, its data and its logs run in your cloud account, in the region you pick.
+- The LocalOps control plane runs on AWS in `us-west-2` (Oregon). It stores your organization, user and environment
+  settings. See [Sub-processors](/sub-processors) for the full list.
+- For a copy of our Data Processing Agreement, email privacy@localops.co. Our [privacy policy](/privacy-policy) covers
+  GDPR and transfers from the EU and EEA.
+- Security controls and certifications are in [Data security](/security) and on our
+  [trust center](https://trust.localops.co).
+
+## FAQ
+
+<AccordionGroup>
+  <Accordion title="Do I need a partner code or a startup program?">
+    No. The free tier is for everyone. A partner code from an accelerator, VC or cloud partner adds 50% off list price
+    for six months, on top of the free tier. See the [startup program](https://localops.co/startup-program).
+  </Accordion>
+  <Accordion title="Do I need a credit card?">No. You can sign up with email or SSO.</Accordion>
+  <Accordion title="Does the free tier expire?">No. It resets every month with no end date.</Accordion>
+  <Accordion title="Do preview environments count?">
+    Yes. Preview environments use the same quota, while they're running.
+  </Accordion>
+  <Accordion title="Is there lock-in?">
+    No. Your infrastructure, manifests and container images live in your cloud account. You can
+    [eject](/environment/eject) and keep running everything without LocalOps.
+  </Accordion>
+</AccordionGroup>
+
+Questions? Email support@localops.co, or startups@localops.co about the startup program.
