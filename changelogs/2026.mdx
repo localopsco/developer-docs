@@ -4,6 +4,51 @@ description: 'A log of all our updates as we ship. See our [roadmap](https://git
 mode: center
 ---
 
+<Update label="December 10, 2026">
+
+## SSM is now standard on all EC2 nodes, by default
+
+Every EC2 node in your AWS environments is now registered with AWS Systems Manager by default. Need a shell on a node?
+Open it with Session Manager, from the AWS console or CLI. 🔐
+
+No port 22, no SSH keys and no bastion host. SSH keys and jump boxes are on their way out across the industry, and
+Session Manager is how AWS recommends reaching instances. Your environments now work this way out of the box.
+
+Your node fleet also passes AWS Security Hub's
+[SSM.1](https://docs.aws.amazon.com/securityhub/latest/userguide/ssm-controls.html#ssm-1) control by default, which
+checks that every EC2 instance is managed by Systems Manager. That's one less finding to chase before your next SOC 2 or
+ISO 27001 audit.
+
+- **Nothing exposed** - no inbound port is opened. The agent on the node dials out to AWS, and your session rides that
+  connection.
+- **IAM is the gatekeeper** - only people you allow `ssm:StartSession` in your AWS account can connect, with your
+  existing SSO and MFA. Remove their IAM access and their node access goes with it.
+- **On the record** - every session shows up in your CloudTrail. Turn on session logging to keep what was typed too.
+- **Secrets stay locked** - nodes get only what the agent needs, minus Parameter Store reads, so a pod on the node
+  can't use the node's role to read your [secrets](/environment/services/secrets).
+- **Linux and Windows** - works on both, along with Run Command and Patch Manager.
+
+### Connect to a node
+
+In the AWS console, open **EC2 > Instances**, select a node, then **Connect > Session Manager > Connect**. Or from your
+terminal, with the
+[Session Manager plugin](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-working-with-install-plugin.html)
+installed:
+
+```bash
+aws ssm start-session --target i-0123456789abcdef0
+```
+
+Existing AWS environments are picking this up automatically, with no node replacement and no downtime. Nodes on a
+custom AMI need the SSM agent installed.
+
+See [Node access with Session Manager](/environment/security#node-access-with-session-manager) for the IAM policy to
+grant your team, and how to forward ports to a private database.
+
+Questions? Email us at support@localops.co or ping us in your Slack Connect support channel.
+
+</Update>
+
 <Update label="December 4, 2026">
 
 ## New Home, faster console
