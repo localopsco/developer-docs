@@ -3,7 +3,7 @@ title: Environment security controls on AWS
 sidebarTitle: AWS
 description:
   What "production grade" means in a LocalOps environment on AWS - isolation, keyless access, network, encryption,
-  least-privilege IAM, secrets, backups and audit logging, all enabled by default.
+  least-privilege IAM, keyless node access, secrets, backups and audit logging, all enabled by default.
 ---
 
 When we say a LocalOps environment is _production grade_, we mean a specific set of security controls is switched on for
@@ -262,8 +262,9 @@ flowchart LR
   rotate, leak or manage.
 - **App role starts empty.** Your services' role has no permissions at creation. Each dependency you declare in
   [`ops.json`](/environment/services/ops-json) attaches a policy scoped to that one resource's ARN.
-- **Scoped platform roles.** The cluster role is trusted only by EKS, and the node role only by EC2. The Grafana role is
-  read-only and limited to the environment's region. The backup role can only touch this environment's backup bucket.
+- **Scoped platform roles.** The cluster role is trusted only by EKS, and the node role only by EC2. The node role can
+  register with Systems Manager but can't read Parameter Store. The Grafana role is read-only and limited to the
+  environment's region. The backup role can only touch this environment's backup bucket.
 
 What each declared dependency grants:
 
@@ -320,6 +321,115 @@ flowchart TB
   are locked against accidental replacement.
 - **Resource limits and health checks.** CPU and memory requests and limits are set per service, and
   [health checks](/environment/services/ops-json) restart unhealthy containers.
+
+## Node access with Session Manager
+
+Nodes have no SSH keys, no port 22 open and no bastion host. When you need a shell on a node, you connect through
+[AWS Systems Manager Session Manager](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager.html).
+Every EC2 node in every environment is registered with Systems Manager by default, on Linux and Windows node groups
+alike.
+
+```mermaid actions={false}
+flowchart LR
+  you["You<br/>(IAM user or SSO role)"] -- "ssm:StartSession" --> ssm["AWS Systems Manager"]
+  agent["SSM agent on the node<br/>(outbound HTTPS only)"] -- "opens channel" --> ssm
+  ssm -. "CloudTrail" .-> ct["Your audit trail"]
+  classDef default fill:transparent,stroke:#888,stroke-width:1px
+```
+
+This is how AWS recommends reaching instances today, and it removes a whole class of risk:
+
+- **Nothing to attack from the internet.** No inbound port is opened for node access. The SSM agent on the node dials
+  out to Systems Manager over HTTPS, through the NAT gateway, and your session rides that connection.
+- **No keys to rotate or leak.** Access is granted through IAM, so it follows your existing users, SSO roles and MFA.
+  Remove someone's IAM access and their node access goes with it.
+- **Every session is on the record.** Each `StartSession` call is logged in your CloudTrail, with who connected, to
+  which node and when.
+- **Secrets stay out of reach.** Nodes get only the Systems Manager permissions the agent needs, not the
+  `ssm:GetParameter` permissions in AWS's `AmazonSSMManagedInstanceCore` policy. Your
+  [secrets](/environment/services/secrets) live in Parameter Store, so this keeps a pod that reaches the node's
+  credentials from reading them.
+- **Beyond a shell.** Run Command, Patch Manager, State Manager and Inventory work on your nodes too.
+- **Passes Security Hub SSM.1.** The
+  [SSM.1](https://docs.aws.amazon.com/securityhub/latest/userguide/ssm-controls.html#ssm-1) control in AWS
+  Foundational Security Best Practices checks that EC2 instances are managed by Systems Manager. Your nodes pass it by
+  default.
+
+### Who can connect
+
+Only IAM principals in your AWS account that you allow to start sessions. LocalOps doesn't grant anyone node access.
+A minimal policy for engineers who need a shell on nodes:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": "ssm:StartSession",
+      "Resource": [
+        "arn:aws:ec2:<region>:<account-id>:instance/*",
+        "arn:aws:ssm:<region>:<account-id>:document/SSM-SessionManagerRunShell"
+      ]
+    },
+    {
+      "Effect": "Allow",
+      "Action": ["ssm:TerminateSession", "ssm:ResumeSession"],
+      "Resource": "arn:aws:ssm:*:<account-id>:session/${aws:userid}-*"
+    },
+    {
+      "Effect": "Allow",
+      "Action": ["ec2:DescribeInstances", "ssm:DescribeInstanceInformation", "ssm:GetConnectionStatus"],
+      "Resource": "*"
+    }
+  ]
+}
+```
+
+To limit access to one environment's nodes, add an `ssm:resourceTag/<key>` condition on `ssm:StartSession` that matches
+a tag on that environment's instances, such as `eks:cluster-name`.
+
+### Connect to a node
+
+<Tabs>
+  <Tab title="AWS console">
+    1. Open **EC2 > Instances** in the environment's region and select the node.
+    2. Click **Connect**, pick the **Session Manager** tab and click **Connect**.
+
+    A shell opens in your browser.
+
+  </Tab>
+  <Tab title="AWS CLI">
+    Install the
+    [Session Manager plugin](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-working-with-install-plugin.html)
+    for the AWS CLI, then:
+
+    ```bash
+    aws ssm start-session --target i-0123456789abcdef0 --region <region>
+    ```
+
+  </Tab>
+</Tabs>
+
+On Linux nodes you land as `ssm-user`. Run `sudo -i` for root.
+
+<Tip>
+  Session Manager can also forward ports. For example, to reach a private RDS instance from your laptop through a node,
+  without making the database public:
+
+```bash
+aws ssm start-session --target i-0123456789abcdef0 \
+  --document-name AWS-StartPortForwardingSessionToRemoteHost \
+  --parameters '{"host":["<rds-endpoint>"],"portNumber":["5432"],"localPortNumber":["5432"]}'
+```
+
+</Tip>
+
+<Note>
+  Nodes on a custom AMI must have the SSM agent installed. Amazon Linux 2023 and Windows EKS AMIs ship with it. To keep
+  a record of what was typed in each session, turn on session logging to S3 or CloudWatch Logs in Session Manager's
+  preferences in your account.
+</Note>
 
 ## Secrets handling
 
