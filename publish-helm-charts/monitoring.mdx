@@ -1,15 +1,18 @@
 ---
 title: Set up monitoring and ingress
 description:
-  Install Alloy, Loki, Prometheus and Grafana next to your Helm chart, with Grafana served over HTTPS through an ingress
+  Set up Alloy, Loki, Prometheus, Grafana and an ingress next to your vendor's Helm chart, so the vendor can monitor the
+  application
 ---
 
-A LocalOps environment ships with logs, metrics and a Grafana dashboard. When a customer installs your
-[published Helm chart](/publish-helm-charts/license-tokens) in their own cluster, none of that comes with it. This guide
-sets up a similar stack in the customer's cluster with open source charts. Treat the values below as a starting point
-and size them for the customer's workload.
+Your software vendor has given you a Helm chart to install their application in your Kubernetes cluster. Use this guide
+alongside the chart's installation instructions to set up logs, metrics and HTTPS access in the same cluster.
 
-Share it with the operators who install your chart, or copy it into your own installation docs.
+Once it's running, you give the vendor's team a login to a Grafana dashboard. They can then monitor the application,
+check its health and help troubleshoot issues without access to your cluster or cloud account. All logs and metrics stay
+in your cluster and your own object storage.
+
+The values in this guide are a starting point. Adjust them to the size of your cluster and your retention policies.
 
 ## What you'll set up
 
@@ -25,7 +28,7 @@ Share it with the operators who install your chart, or copy it into your own ins
 ## Overall steps
 
 Install the components in this order. Alloy comes after Loki and Prometheus because it sends data to them. The ingress
-comes last: it serves Grafana, and your chart's web services, over HTTPS.
+comes last: it serves Grafana, and the application's web services, over HTTPS.
 
 1. **[Set up a namespace](#set-up-a-namespace).** Create the `observability` namespace that the monitoring stack runs
    in.
@@ -39,13 +42,14 @@ comes last: it serves Grafana, and your chart's web services, over HTTPS.
    to Prometheus.
 6. **[Set up the ingress](#set-up-the-ingress).** Install F5 NGINX Ingress Controller, point DNS at its load balancer,
    install cert-manager and create the Let's Encrypt issuer. Grafana is then served over HTTPS.
-7. **[Expose your chart's services](#expose-your-charts-services).** Set the `ingress` values of each web service in
-   your chart and upgrade it.
+7. **[Expose the application's services](#expose-the-applications-services).** Set the `ingress` values of each web
+   service in the application chart and upgrade it.
 8. **[Check that it works](#check-that-it-works)** by searching logs and querying metrics in Grafana.
+9. **[Give the vendor access](#give-the-vendor-access)** by creating Grafana logins for their team.
 
 ## Before you begin
 
-- `kubectl` and `helm` 3.x, with cluster admin access to the cluster where your chart runs.
+- `kubectl` and `helm` 3.x, with cluster admin access to the cluster where you install the application chart.
 - A domain you control, such as `example.com`, where you can add DNS records. This guide serves Grafana at
   `grafana.example.com`.
 - An object storage account for Loki: an S3 bucket on AWS, a GCS bucket on GCP, or an Azure storage account.
@@ -65,9 +69,9 @@ The cluster needs these in place before you install the stack.
 
 ### Ingress controller
 
-An ingress controller routes HTTPS traffic from a load balancer to Grafana and to the web services in your chart. The
-cluster must be able to create a `LoadBalancer` Service: a cloud load balancer on EKS, GKE and AKS, or a load balancer
-such as MetalLB on-prem.
+An ingress controller routes HTTPS traffic from a load balancer to Grafana and to the web services in the application
+chart. The cluster must be able to create a `LoadBalancer` Service: a cloud load balancer on EKS, GKE and AKS, or a load
+balancer such as MetalLB on-prem.
 
 If the cluster already runs an ingress controller and cert-manager, note its ingress class and use it wherever this
 guide says `nginx`. If it doesn't, [Set up the ingress](#set-up-the-ingress) installs both.
@@ -116,8 +120,8 @@ kubectl get nodes -L topology.kubernetes.io/zone
 
 ## Set up a namespace
 
-Loki, Prometheus, Grafana and Alloy all run in one namespace, `observability`, kept apart from your chart's namespace.
-Create it:
+Loki, Prometheus, Grafana and Alloy all run in one namespace, `observability`, kept apart from the application's
+namespace. Create it:
 
 ```bash
 kubectl create namespace observability
@@ -397,8 +401,8 @@ nodeExporter:
 
 Don't install yet. The same chart installs Grafana, so you install both together in the next section.
 
-If your services expose metrics in the Prometheus format, add a `ServiceMonitor` or `PodMonitor` in your chart's
-namespace that selects them. With the selector settings above, Prometheus picks it up without any extra labels.
+If the vendor asks you to collect the application's own metrics, they'll give you a `ServiceMonitor` or `PodMonitor` to
+apply in the application's namespace. With the selector settings above, Prometheus picks it up without any extra labels.
 
 ## Grafana
 
@@ -606,7 +610,7 @@ helm install alloy grafana/alloy \
 
 ## Set up the ingress
 
-Grafana, and the web services in your chart, are reached through an ingress controller that sits behind one cloud load
+Grafana, and the application's web services, are reached through an ingress controller that sits behind one cloud load
 balancer. cert-manager gets a TLS certificate for each hostname from Let's Encrypt.
 
 Grafana's Ingress already exists: kube-prometheus-stack created it in the [Grafana](#grafana) section. The controller
@@ -671,7 +675,7 @@ and cert-manager pick it up as soon as they're running.
       -o jsonpath='{.status.loadBalancer.ingress[0].hostname}{.status.loadBalancer.ingress[0].ip}'
     ```
 
-    In your DNS zone, create a record for `grafana.example.com`, and one for each web service in your chart:
+    In your DNS zone, create a record for `grafana.example.com`, and one for each web service in the application chart:
 
     - A `CNAME` record pointing to the hostname, on AWS.
     - An `A` record pointing to the IP address, on GCP and Azure.
@@ -729,10 +733,11 @@ kubectl get certificate grafana-tls -n observability
 
 When `READY` shows `True`, open `https://grafana.example.com` and sign in with the admin user from the secret.
 
-## Expose your chart's services
+## Expose the application's services
 
-Each web service in your chart has an `ingress` block in `values.yaml`. Point it at the same ingress controller and
-issuer, so the service gets its own HTTPS hostname:
+Each web service in the application chart has an `ingress` block in its `values.yaml`. The chart's installation
+instructions list the services and their values. Point it at the same ingress controller and issuer, so the service gets
+its own HTTPS hostname:
 
 ```yaml values.yaml
 api:
@@ -757,7 +762,7 @@ api:
 Upgrade the chart with the new values, then check the certificates and ingresses:
 
 ```bash
-helm upgrade <release> <your-chart> -n <namespace> -f values.yaml
+helm upgrade <release> <application-chart> -n <namespace> -f values.yaml
 kubectl get certificate -n <namespace>
 kubectl get ingress -n <namespace>
 ```
@@ -770,11 +775,45 @@ kubectl get ingress -n <namespace>
    kubectl get pods -n observability
    ```
 
-2. In Grafana, open **Explore**, pick the **Loki** data source and run `{namespace="<your chart's namespace>"}`. Your
-   services' logs show up. Filter by service with `{app="api"}`.
+2. In Grafana, open **Explore**, pick the **Loki** data source and run `{namespace="<application namespace>"}`. The
+   application's logs show up. Filter by service with `{app="api"}`.
 3. Pick the **Prometheus** data source and run `node_memory_MemAvailable_bytes`. You get one series per node, sent by
    Alloy.
 4. Open **Dashboards**. The **Kubernetes / Compute Resources** dashboards show CPU and memory use by namespace and pod.
+
+## Give the vendor access
+
+The vendor's team uses Grafana to watch the application. Create a login for each person they name, then send them the
+Grafana URL.
+
+<Steps>
+  <Step title="Sign in as admin">
+    Open `https://grafana.example.com` and sign in with the admin user from the `grafana-admin` secret.
+  </Step>
+  <Step title="Create a user">
+    Go to **Administration > Users and access > Users** and click **New user**. Enter the person's name, email, a
+    username and a temporary password, then click **Create user**.
+  </Step>
+  <Step title="Set their role">
+    Open the user, and under **Organizations** set their role:
+
+    - **Viewer** lets them see dashboards.
+    - **Editor** also lets them search logs and run queries in **Explore**, and create their own dashboards. Choose
+      this if the vendor helps you troubleshoot.
+
+  </Step>
+  <Step title="Send the login">
+    Send them the URL and their login over a secure channel, and ask them to change the password when they first sign
+    in.
+  </Step>
+</Steps>
+
+When someone no longer needs access, delete their user from the same page.
+
+<Note>
+  Grafana is reachable from the internet at `https://grafana.example.com`. If your security policy requires it, ask the
+  vendor for the IP addresses their team connects from, and only allow those at your firewall or load balancer.
+</Note>
 
 ## Storage and retention
 
