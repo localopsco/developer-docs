@@ -4,6 +4,42 @@ description: 'A log of all our updates as we ship. See our [roadmap](https://git
 mode: center
 ---
 
+<Update label="December 21, 2026">
+
+## Deletion protection for environments
+
+Turn on **Prevent this environment from being deleted** in **Environment > Settings**, and no one can delete that
+environment until it's turned off again. Your production environments now get the same safety net that services already
+have.
+
+Every time deletion protection is turned on or off, for an environment or a service, it shows up in your audit logs.
+
+## Fix failed deployments faster
+
+Failed deployments now have a **How to fix** link. It opens troubleshooting steps for the exact failure, whether the
+image failed to build, the service or init job didn't start, or a Helm chart's pods crashed. You get the commands to run
+and where to find the logs.
+
+![A failed deployment showing the How to fix link](./images/2026/how-to-fix-dec-21-26.png)
+
+## Enhancements
+
+- **Operation timer** - environment operations now show a live elapsed time while they run, and the total time once they
+  finish.
+- **Quicker navigation** - service names in an environment's recent deployments link straight to the service, and the
+  link to your repo opens the branch the service deploys from.
+- **Clearer conflicts** - when a change can't go through because another one is in progress, you now see a plain message
+  saying so.
+
+## GCP fixes
+
+- **Environment deletes** - deleting a GCP environment no longer fails on leftover firewall rules, load balancers or
+  brief cloud API errors, and retrying a failed delete now picks up where it left off.
+
+Questions? Email us at support@localops.co or ping us in your Slack Connect support channel.
+
+</Update>
+
 <Update label="December 17, 2026">
 
 ## Run closer to your users in 8 new AWS and GCP regions
