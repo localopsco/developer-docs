@@ -1,0 +1,788 @@
+---
+title: Set up monitoring and ingress
+description:
+  Install Alloy, Loki, Prometheus and Grafana next to your Helm chart, with Grafana served over HTTPS through an ingress
+---
+
+A LocalOps environment ships with logs, metrics and a Grafana dashboard. When a customer installs your
+[published Helm chart](/publish-helm-charts/license-tokens) in their own cluster, none of that comes with it. This guide
+sets up a similar stack in the customer's cluster with open source charts. Treat the values below as a starting point
+and size them for the customer's workload.
+
+Share it with the operators who install your chart, or copy it into your own installation docs.
+
+## What you'll set up
+
+| Component                                 | Chart                                         | Version  | What it does                                                              |
+| ----------------------------------------- | --------------------------------------------- | -------- | ------------------------------------------------------------------------- |
+| [Loki](#loki)                             | `grafana/loki`                                | `6.55.0` | Stores logs in object storage (S3, Azure Blob Storage or GCS)             |
+| [Prometheus](#prometheus)                 | `prometheus-community/kube-prometheus-stack`  | `58.7.2` | Stores metrics, with alerting rules for the cluster                       |
+| [Grafana](#grafana)                       | Part of `kube-prometheus-stack`               | `58.7.2` | Dashboards and log search, served at `https://grafana.<your-domain>`      |
+| [Alloy](#alloy)                           | `grafana/alloy`                               | `1.17.0` | Runs on every node, ships pod logs to Loki and node metrics to Prometheus |
+| [Ingress controller](#set-up-the-ingress) | F5 NGINX Ingress Controller (`nginx-ingress`) | `2.9.2`  | Routes HTTPS traffic from a load balancer to services in the cluster      |
+| [cert-manager](#set-up-the-ingress)       | `jetstack/cert-manager`                       | `1.22.0` | Issues and renews Let's Encrypt certificates for each ingress host        |
+
+## Overall steps
+
+Install the components in this order. Alloy comes after Loki and Prometheus because it sends data to them. The ingress
+comes last: it serves Grafana, and your chart's web services, over HTTPS.
+
+1. **[Set up a namespace](#set-up-a-namespace).** Create the `observability` namespace that the monitoring stack runs
+   in.
+2. **[Set up Loki](#loki).** Create the object storage buckets, give Loki access through workload identity, and install
+   the `grafana/loki` chart.
+3. **[Set up Prometheus](#prometheus).** Write `prometheus-values.yaml` with retention and storage settings. It's
+   installed together with Grafana in the next step.
+4. **[Set up Grafana](#grafana).** Store the admin login in a secret, write `grafana-values.yaml` with the Loki data
+   source and Grafana's Ingress, then install `kube-prometheus-stack` with both values files.
+5. **[Set up Alloy](#alloy).** Install the `grafana/alloy` chart on every node to send pod logs to Loki and node metrics
+   to Prometheus.
+6. **[Set up the ingress](#set-up-the-ingress).** Install F5 NGINX Ingress Controller, point DNS at its load balancer,
+   install cert-manager and create the Let's Encrypt issuer. Grafana is then served over HTTPS.
+7. **[Expose your chart's services](#expose-your-charts-services).** Set the `ingress` values of each web service in
+   your chart and upgrade it.
+8. **[Check that it works](#check-that-it-works)** by searching logs and querying metrics in Grafana.
+
+## Before you begin
+
+- `kubectl` and `helm` 3.x, with cluster admin access to the cluster where your chart runs.
+- A domain you control, such as `example.com`, where you can add DNS records. This guide serves Grafana at
+  `grafana.example.com`.
+- An object storage account for Loki: an S3 bucket on AWS, a GCS bucket on GCP, or an Azure storage account.
+
+Add the Helm repositories used on this page:
+
+```bash
+helm repo add jetstack https://charts.jetstack.io
+helm repo add grafana https://grafana.github.io/helm-charts
+helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+helm repo update
+```
+
+## System requirements
+
+The cluster needs these in place before you install the stack.
+
+### Ingress controller
+
+An ingress controller routes HTTPS traffic from a load balancer to Grafana and to the web services in your chart. The
+cluster must be able to create a `LoadBalancer` Service: a cloud load balancer on EKS, GKE and AKS, or a load balancer
+such as MetalLB on-prem.
+
+If the cluster already runs an ingress controller and cert-manager, note its ingress class and use it wherever this
+guide says `nginx`. If it doesn't, [Set up the ingress](#set-up-the-ingress) installs both.
+
+### Storage controller
+
+Loki, Prometheus and Grafana keep their data on persistent volumes, about 95 GiB in total with the values on this page.
+The cluster needs a CSI storage driver and a default StorageClass that can create `ReadWriteOnce` volumes.
+
+| Cluster | Storage driver                            | Default StorageClass | Notes                                     |
+| ------- | ----------------------------------------- | -------------------- | ----------------------------------------- |
+| EKS     | Amazon EBS CSI driver                     | Set one, like `gp3`  | Install the driver as an EKS add-on first |
+| GKE     | Compute Engine persistent disk CSI driver | `standard-rwo`       | Turned on by default                      |
+| AKS     | Azure Disk CSI driver                     | `managed-csi`        | Turned on by default                      |
+| On-prem | Any CSI driver with block volumes         | Set one              | Such as Longhorn, OpenEBS or vSphere CSI  |
+
+Check that one StorageClass is marked `(default)`:
+
+```bash
+kubectl get storageclass
+```
+
+The default StorageClass should use `volumeBindingMode: WaitForFirstConsumer`, so each volume is created in the zone
+where its pod is first scheduled.
+
+### One node in every availability zone
+
+Cloud disks (EBS volumes, persistent disks and Azure managed disks) live in one availability zone, and a pod can only
+mount its volume from a node in that zone. If Loki's volume is in `us-east-1a` and no node is running in `us-east-1a`,
+the Loki pod stays `Pending` after it restarts or its node is replaced.
+
+Keep at least one node running in each availability zone the cluster uses:
+
+- **Node groups**: create one node group per zone, each with a minimum size of 1. A single node group spread across
+  zones doesn't guarantee a node in each zone, because the autoscaler can scale a zone down to zero.
+- **Cluster Autoscaler**: run it with `--balance-similar-node-groups`, so it keeps the per-zone node groups the same
+  size.
+- **Karpenter, GKE Autopilot or node auto-provisioning**: these start a node in the volume's zone when a pod needs one.
+  Make sure the zones they're allowed to use include every zone where volumes exist.
+
+Check which zones your nodes are in:
+
+```bash
+kubectl get nodes -L topology.kubernetes.io/zone
+```
+
+## Set up a namespace
+
+Loki, Prometheus, Grafana and Alloy all run in one namespace, `observability`, kept apart from your chart's namespace.
+Create it:
+
+```bash
+kubectl create namespace observability
+```
+
+The commands on this page use this name. If you pick a different one, change it in the commands, in the in-cluster URLs
+that end in `.observability.svc.cluster.local`, and in the workload identity bindings for Loki.
+
+## Loki
+
+Loki stores logs. It runs as a single pod (`SingleBinary` mode) and keeps log data in object storage, so logs survive
+pod restarts and the disk in the cluster stays small. Logs are kept for 14 days.
+
+Loki's settings go in two files: one with the settings that are the same everywhere, and one for your object storage.
+Helm merges them at install time.
+
+Create `loki-values.yaml`:
+
+```yaml loki-values.yaml
+deploymentMode: SingleBinary
+
+loki:
+  auth_enabled: false
+  commonConfig:
+    replication_factor: 1
+  compactor:
+    compaction_interval: 15m
+    retention_enabled: true
+    retention_delete_delay: 1h
+    delete_request_cancel_period: 20m
+  limits_config:
+    retention_period: 336h # 14 days. Change it to keep logs longer.
+    allow_structured_metadata: true
+    volume_enabled: true
+  pattern_ingester:
+    enabled: true
+  ruler:
+    enable_api: true
+
+singleBinary:
+  replicas: 1
+  persistence:
+    enabled: true
+    size: 25Gi # write-ahead log and index cache, not the logs themselves
+
+# Object storage replaces the bundled MinIO
+minio:
+  enabled: false
+
+chunksCache:
+  enabled: false
+resultsCache:
+  enabled: false
+
+# Turn off the components of the other deployment modes
+backend:
+  replicas: 0
+read:
+  replicas: 0
+write:
+  replicas: 0
+```
+
+Then create `loki-storage.yaml` for your cloud. Each option creates two buckets (or containers): one for log chunks and
+one for the ruler. Loki authenticates with the cloud's workload identity, so no access keys are stored in the cluster.
+Loki's Kubernetes service account is `loki` in the `observability` namespace.
+
+<Tabs>
+  <Tab title="Amazon S3">
+    Create two S3 buckets, such as `acme-loki-chunks` and `acme-loki-ruler`, in the cluster's region.
+
+    Create an IAM role for the `loki` service account through
+    [IAM roles for service accounts](https://docs.aws.amazon.com/eks/latest/userguide/iam-roles-for-service-accounts.html).
+    Its trust policy allows `system:serviceaccount:observability:loki` from the cluster's OIDC provider, and it has this
+    policy attached:
+
+    ```json loki-s3-policy.json
+    {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": ["s3:ListBucket"],
+          "Resource": ["arn:aws:s3:::acme-loki-chunks", "arn:aws:s3:::acme-loki-ruler"]
+        },
+        {
+          "Effect": "Allow",
+          "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
+          "Resource": ["arn:aws:s3:::acme-loki-chunks/*", "arn:aws:s3:::acme-loki-ruler/*"]
+        }
+      ]
+    }
+    ```
+
+    ```yaml loki-storage.yaml
+    loki:
+      schemaConfig:
+        configs:
+          - from: "2025-01-01"
+            store: tsdb
+            object_store: s3
+            schema: v13
+            index:
+              prefix: logs_index_
+              period: 24h
+      compactor:
+        delete_request_store: s3
+      storage:
+        type: s3
+        bucketNames:
+          chunks: acme-loki-chunks
+          ruler: acme-loki-ruler
+        s3:
+          region: us-east-1
+
+    serviceAccount:
+      annotations:
+        eks.amazonaws.com/role-arn: arn:aws:iam::123456789012:role/loki-storage
+    ```
+
+  </Tab>
+  <Tab title="Azure Blob Storage">
+    Create a storage account, such as `acmelokilogs`, with two blob containers: `loki-chunks` and `loki-ruler`. The AKS
+    cluster needs the OIDC issuer and workload identity turned on.
+
+    Create a managed identity for Loki, give it the **Storage Blob Data Contributor** role on the storage account, and
+    federate it with the `loki` service account:
+
+    ```bash
+    az identity create --name loki-storage --resource-group my-rg
+
+    az role assignment create \
+      --assignee "$(az identity show --name loki-storage --resource-group my-rg --query principalId -o tsv)" \
+      --role "Storage Blob Data Contributor" \
+      --scope "$(az storage account show --name acmelokilogs --resource-group my-rg --query id -o tsv)"
+
+    az identity federated-credential create \
+      --name loki \
+      --identity-name loki-storage \
+      --resource-group my-rg \
+      --issuer "$(az aks show --name my-cluster --resource-group my-rg --query oidcIssuerProfile.issuerUrl -o tsv)" \
+      --subject system:serviceaccount:observability:loki \
+      --audience api://AzureADTokenExchange
+    ```
+
+    Use the identity's client ID in the service account annotation:
+
+    ```yaml loki-storage.yaml
+    loki:
+      schemaConfig:
+        configs:
+          - from: "2025-01-01"
+            store: tsdb
+            object_store: azure
+            schema: v13
+            index:
+              prefix: logs_index_
+              period: 24h
+      compactor:
+        delete_request_store: azure
+      storage:
+        type: azure
+        bucketNames:
+          chunks: loki-chunks
+          ruler: loki-ruler
+        azure:
+          accountName: acmelokilogs
+          useFederatedToken: true
+
+    serviceAccount:
+      annotations:
+        azure.workload.identity/client-id: <managed-identity-client-id>
+
+    singleBinary:
+      podLabels:
+        azure.workload.identity/use: "true"
+    ```
+
+  </Tab>
+  <Tab title="Google Cloud Storage">
+    Create two GCS buckets, such as `acme-loki-chunks` and `acme-loki-ruler`. The GKE cluster needs
+    [Workload Identity Federation](https://cloud.google.com/kubernetes-engine/docs/how-to/workload-identity) turned on.
+
+    Create a Google service account for Loki, give it access to both buckets, and let the `loki` Kubernetes service
+    account act as it:
+
+    ```bash
+    gcloud iam service-accounts create loki-storage --project my-project
+
+    for bucket in acme-loki-chunks acme-loki-ruler; do
+      gcloud storage buckets add-iam-policy-binding "gs://$bucket" \
+        --member serviceAccount:loki-storage@my-project.iam.gserviceaccount.com \
+        --role roles/storage.objectAdmin
+    done
+
+    gcloud iam service-accounts add-iam-policy-binding loki-storage@my-project.iam.gserviceaccount.com \
+      --role roles/iam.workloadIdentityUser \
+      --member "serviceAccount:my-project.svc.id.goog[observability/loki]"
+    ```
+
+    ```yaml loki-storage.yaml
+    loki:
+      schemaConfig:
+        configs:
+          - from: "2025-01-01"
+            store: tsdb
+            object_store: gcs
+            schema: v13
+            index:
+              prefix: logs_index_
+              period: 24h
+      compactor:
+        delete_request_store: gcs
+      storage:
+        type: gcs
+        bucketNames:
+          chunks: acme-loki-chunks
+          ruler: acme-loki-ruler
+
+    serviceAccount:
+      annotations:
+        iam.gke.io/gcp-service-account: loki-storage@my-project.iam.gserviceaccount.com
+    ```
+
+  </Tab>
+</Tabs>
+
+Install Loki with both files:
+
+```bash
+helm install loki grafana/loki \
+  --namespace observability \
+  --version 6.55.0 \
+  -f loki-values.yaml \
+  -f loki-storage.yaml
+```
+
+Keep the release name `loki`. Alloy and Grafana reach Loki at `http://loki-gateway.observability.svc.cluster.local`, a
+name that comes from the release name.
+
+<Tip>
+  For a quick trial without a cloud bucket, set `minio.enabled: true` and leave out `loki-storage.yaml`. Loki then
+  stores logs in a MinIO pod inside the cluster. MinIO's community images are no longer published to Docker Hub or
+  quay.io, so you may need to set `minio.image` to a registry you can pull from.
+</Tip>
+
+## Prometheus
+
+Prometheus stores metrics. It comes from the `kube-prometheus-stack` chart, which also installs the Prometheus Operator,
+kube-state-metrics, Alertmanager and a set of alerting rules for the cluster. Metrics are kept for 15 days or 45 GB,
+whichever comes first.
+
+Create `prometheus-values.yaml`:
+
+```yaml prometheus-values.yaml
+prometheus:
+  prometheusSpec:
+    # Alloy pushes node metrics to Prometheus instead of being scraped
+    enableRemoteWriteReceiver: true
+    retention: 15d
+    retentionSize: 45GB
+    # Pick up ServiceMonitors and PodMonitors from every namespace, not only those labelled for this release
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          accessModes: ['ReadWriteOnce']
+          resources:
+            requests:
+              storage: 60Gi
+
+# Alloy collects node metrics, so the chart's node-exporter isn't needed
+nodeExporter:
+  enabled: false
+```
+
+Don't install yet. The same chart installs Grafana, so you install both together in the next section.
+
+If your services expose metrics in the Prometheus format, add a `ServiceMonitor` or `PodMonitor` in your chart's
+namespace that selects them. With the selector settings above, Prometheus picks it up without any extra labels.
+
+## Grafana
+
+Grafana shows dashboards for the cluster and lets you search logs. Once you [set up the ingress](#set-up-the-ingress),
+it's served at `https://grafana.example.com` with a certificate from cert-manager. Until then, you can reach it inside
+the cluster with `kubectl port-forward svc/kube-prometheus-stack-grafana 3000:80 -n observability`.
+
+Store the admin login in a Kubernetes secret, so it isn't written in a values file:
+
+```bash
+kubectl create secret generic grafana-admin \
+  --namespace observability \
+  --from-literal=admin-user=admin \
+  --from-literal=admin-password='<a strong password>'
+```
+
+Create `grafana-values.yaml`. Replace `grafana.example.com` with your hostname in all four places.
+
+```yaml grafana-values.yaml
+grafana:
+  admin:
+    existingSecret: grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
+
+  # The volume below can only be mounted by one pod, so replace the pod instead of rolling
+  deploymentStrategy:
+    type: Recreate
+  persistence:
+    enabled: true
+    type: pvc
+    accessModes:
+      - ReadWriteOnce
+    size: 8Gi
+
+  # Prometheus is added as a data source by the chart. Add Loki for logs.
+  additionalDataSources:
+    - name: Loki
+      type: loki
+      url: http://loki-gateway.observability.svc.cluster.local/
+
+  # Grafana builds share links, invites and alert links from root_url
+  grafana.ini:
+    server:
+      domain: grafana.example.com
+      root_url: https://grafana.example.com/
+
+  ingress:
+    enabled: true
+    ingressClassName: nginx
+    annotations:
+      cert-manager.io/cluster-issuer: public-tls-issuer
+    hosts:
+      - grafana.example.com
+    path: /
+    tls:
+      - secretName: grafana-tls
+        hosts:
+          - grafana.example.com
+```
+
+Install Prometheus and Grafana with both files:
+
+```bash
+helm install kube-prometheus-stack prometheus-community/kube-prometheus-stack \
+  --namespace observability \
+  --version 58.7.2 \
+  -f prometheus-values.yaml \
+  -f grafana-values.yaml
+```
+
+Keep the release name `kube-prometheus-stack`. Alloy sends metrics to
+`http://kube-prometheus-stack-prometheus.observability.svc.cluster.local:9090`, a name that comes from the release name.
+
+## Alloy
+
+Alloy runs one pod on every Linux node. It does two jobs:
+
+- **Logs**: tails the logs of every pod on its node through the Kubernetes API and sends them to Loki, labelled with
+  `namespace`, `pod` and `container`.
+- **Node metrics**: reads CPU, memory, disk and network usage from the node and sends it to Prometheus. This replaces
+  node-exporter.
+
+Create `alloy-values.yaml`:
+
+```yaml alloy-values.yaml
+alloy:
+  enableReporting: false
+  configMap:
+    content: |
+      // ── Logs ─────────────────────────────────────────────
+      // Only discover pods on this node, so each log line is sent once
+      discovery.kubernetes "local_pods" {
+        role = "pod"
+        selectors {
+          role  = "pod"
+          field = "spec.nodeName=" + coalesce(sys.env("HOSTNAME"), constants.hostname)
+        }
+      }
+
+      discovery.relabel "k8s_logs" {
+        targets = discovery.kubernetes.local_pods.targets
+        rule {
+          source_labels = ["__meta_kubernetes_namespace"]
+          target_label  = "namespace"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_name"]
+          target_label  = "pod"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_container_name"]
+          target_label  = "container"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_name"]
+          target_label  = "app"
+        }
+      }
+
+      loki.source.kubernetes "k8s_logs" {
+        targets    = discovery.relabel.k8s_logs.output
+        forward_to = [loki.write.loki_sink.receiver]
+      }
+
+      loki.write "loki_sink" {
+        endpoint {
+          url = "http://loki-gateway.observability.svc.cluster.local/loki/api/v1/push"
+        }
+      }
+
+      // ── Node metrics ─────────────────────────────────────
+      prometheus.exporter.unix "host" {
+        procfs_path = "/hostfs/proc"
+        sysfs_path  = "/hostfs/sys"
+        rootfs_path = "/hostfs/root"
+      }
+
+      prometheus.scrape "host" {
+        targets         = prometheus.exporter.unix.host.targets
+        forward_to      = [prometheus.remote_write.prom_sink.receiver]
+        scrape_interval = "20s"
+      }
+
+      prometheus.remote_write "prom_sink" {
+        endpoint {
+          url = "http://kube-prometheus-stack-prometheus.observability.svc.cluster.local:9090/api/v1/write"
+        }
+      }
+
+  mounts:
+    extra:
+      - name: host-root
+        mountPath: /hostfs/root
+        readOnly: true
+      - name: host-sys
+        mountPath: /hostfs/sys
+        readOnly: true
+      - name: host-proc
+        mountPath: /hostfs/proc
+        readOnly: true
+
+  # Needed to read node metrics from the host
+  securityContext:
+    privileged: true
+    runAsUser: 0
+
+  resources:
+    requests:
+      cpu: 75m
+      memory: 96Mi
+    limits:
+      cpu: 250m
+      memory: 320Mi
+
+controller:
+  type: daemonset
+  nodeSelector:
+    kubernetes.io/os: linux
+  volumes:
+    extra:
+      - name: host-root
+        hostPath:
+          path: /
+      - name: host-sys
+        hostPath:
+          path: /sys
+      - name: host-proc
+        hostPath:
+          path: /proc
+```
+
+```bash
+helm install alloy grafana/alloy \
+  --namespace observability \
+  --version 1.17.0 \
+  -f alloy-values.yaml
+```
+
+<Note>
+  Alloy runs privileged to read node metrics from the host. If the `observability` namespace enforces the `restricted`
+  or `baseline` Pod Security Standard, label it `pod-security.kubernetes.io/enforce=privileged`. Your own chart doesn't
+  need this: it runs under `restricted`.
+</Note>
+
+## Set up the ingress
+
+Grafana, and the web services in your chart, are reached through an ingress controller that sits behind one cloud load
+balancer. cert-manager gets a TLS certificate for each hostname from Let's Encrypt.
+
+Grafana's Ingress already exists: kube-prometheus-stack created it in the [Grafana](#grafana) section. The controller
+and cert-manager pick it up as soon as they're running.
+
+<Note>
+  This guide uses [F5 NGINX Ingress Controller](https://docs.nginx.com/nginx-ingress-controller/), the open source
+  controller maintained by F5. It's a different project from the community `ingress-nginx`, which no longer ships
+  releases, and it uses its own `nginx.org/` annotations. If the cluster already runs another ingress controller, use it
+  instead: skip the controller install below and set `ingressClassName` and the ClusterIssuer's solver
+  `ingressClassName` to that controller's class.
+</Note>
+
+<Steps>
+  <Step title="Install the ingress controller">
+    Create `nginx-ingress-values.yaml`. These NGINX settings raise the default limits, so file uploads, large cookies
+    and slow requests work without per-service changes:
+
+    ```yaml nginx-ingress-values.yaml
+    controller:
+      ingressClass:
+        name: nginx # the class Ingresses use in ingressClassName
+      config:
+        entries:
+          proxy-connect-timeout: "15s" # default 60s
+          proxy-read-timeout: "300s" # default 60s
+          proxy-send-timeout: "300s" # default 60s
+          proxy-buffer-size: "16k" # room for large headers and cookies
+          proxy-buffers: "8 16k" # must be at least as large as proxy-buffer-size
+          client-max-body-size: "64m" # max request body, default 1m
+    ```
+
+    The chart is published as an OCI image, so there's no repository to add:
+
+    ```bash
+    helm install nginx-ingress oci://ghcr.io/nginx/charts/nginx-ingress \
+      --namespace nginx-ingress --create-namespace \
+      --version 2.9.2 \
+      -f nginx-ingress-values.yaml
+    ```
+
+    With no default TLS certificate set, the controller rejects TLS connections for hostnames that have no Ingress, so
+    a stale DNS record fails the handshake instead of being served a placeholder certificate.
+
+    <Tip>
+      On AWS, the controller gets a Classic Load Balancer with a 60 second idle timeout, which drops long-lived
+      WebSocket connections. To raise it to 30 minutes, add this under `controller` in the same file:
+
+      ```yaml
+      service:
+        annotations:
+          service.beta.kubernetes.io/aws-load-balancer-connection-idle-timeout: "1800"
+      ```
+    </Tip>
+
+  </Step>
+  <Step title="Point DNS at the load balancer">
+    Get the load balancer's address. AWS returns a hostname; GCP and Azure return an IP address.
+
+    ```bash
+    kubectl get svc nginx-ingress-controller -n nginx-ingress \
+      -o jsonpath='{.status.loadBalancer.ingress[0].hostname}{.status.loadBalancer.ingress[0].ip}'
+    ```
+
+    In your DNS zone, create a record for `grafana.example.com`, and one for each web service in your chart:
+
+    - A `CNAME` record pointing to the hostname, on AWS.
+    - An `A` record pointing to the IP address, on GCP and Azure.
+
+    <Warning>
+      Create the records before you install cert-manager. cert-manager proves you own each hostname with an HTTP
+      challenge, which fails until the hostname resolves to the load balancer.
+    </Warning>
+
+  </Step>
+  <Step title="Install cert-manager">
+    ```bash
+    helm install cert-manager jetstack/cert-manager \
+      --namespace cert-manager --create-namespace \
+      --version v1.22.0 \
+      --set crds.enabled=true
+    ```
+
+  </Step>
+  <Step title="Create the Let's Encrypt issuer">
+    Create `cluster-issuer.yaml`. Let's Encrypt sends expiry warnings to the email address you set here.
+
+    ```yaml cluster-issuer.yaml
+    apiVersion: cert-manager.io/v1
+    kind: ClusterIssuer
+    metadata:
+      name: public-tls-issuer
+    spec:
+      acme:
+        server: https://acme-v02.api.letsencrypt.org/directory
+        email: ops@example.com
+        privateKeySecretRef:
+          name: public-tls-account-key
+        solvers:
+          - http01:
+              ingress:
+                ingressClassName: nginx
+    ```
+
+    ```bash
+    kubectl apply -f cluster-issuer.yaml
+    kubectl get clusterissuer public-tls-issuer
+    ```
+
+    The issuer is ready when `READY` shows `True`.
+
+  </Step>
+</Steps>
+
+Within a minute or two, cert-manager issues Grafana's certificate. Check it with:
+
+```bash
+kubectl get certificate grafana-tls -n observability
+```
+
+When `READY` shows `True`, open `https://grafana.example.com` and sign in with the admin user from the secret.
+
+## Expose your chart's services
+
+Each web service in your chart has an `ingress` block in `values.yaml`. Point it at the same ingress controller and
+issuer, so the service gets its own HTTPS hostname:
+
+```yaml values.yaml
+api:
+  ingress:
+    annotations:
+      cert-manager.io/cluster-issuer: public-tls-issuer
+    ingressClassName: nginx
+    host: api.example.com
+    tlsSecretKey: api-tls # a unique name per service
+  podLabels:
+    app.kubernetes.io/name: api
+```
+
+| Key                | What to set                                                                           |
+| ------------------ | ------------------------------------------------------------------------------------- |
+| `annotations`      | `cert-manager.io/cluster-issuer` tells cert-manager to issue a certificate            |
+| `ingressClassName` | `nginx`, or the class of the ingress controller you use                               |
+| `host`             | The hostname the service is served on. Its DNS record must point to the load balancer |
+| `tlsSecretKey`     | The secret cert-manager stores the certificate in. Use a different one per service    |
+| `podLabels`        | Optional. `app.kubernetes.io/name` becomes the `app` label on logs in Loki            |
+
+Upgrade the chart with the new values, then check the certificates and ingresses:
+
+```bash
+helm upgrade <release> <your-chart> -n <namespace> -f values.yaml
+kubectl get certificate -n <namespace>
+kubectl get ingress -n <namespace>
+```
+
+## Check that it works
+
+1. All pods in the `observability` namespace are `Running`:
+
+   ```bash
+   kubectl get pods -n observability
+   ```
+
+2. In Grafana, open **Explore**, pick the **Loki** data source and run `{namespace="<your chart's namespace>"}`. Your
+   services' logs show up. Filter by service with `{app="api"}`.
+3. Pick the **Prometheus** data source and run `node_memory_MemAvailable_bytes`. You get one series per node, sent by
+   Alloy.
+4. Open **Dashboards**. The **Kubernetes / Compute Resources** dashboards show CPU and memory use by namespace and pod.
+
+## Storage and retention
+
+| Component  | Kept for             | Disk in the cluster | Where to change it                                          |
+| ---------- | -------------------- | ------------------- | ----------------------------------------------------------- |
+| Loki       | 14 days              | 25 GiB              | `loki.limits_config.retention_period` in `loki-values.yaml` |
+| Prometheus | 15 days, up to 45 GB | 60 GiB              | `prometheus.prometheusSpec.retention` and `retentionSize`   |
+| Grafana    | Dashboards, users    | 8 GiB               | `grafana.persistence.size`                                  |
+
+Loki's logs live in object storage, so the bucket grows with log volume, not the disk in the cluster. Keep Prometheus'
+`retentionSize` below the volume size, so it deletes old data before the disk fills.
