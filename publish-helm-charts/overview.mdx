@@ -1,0 +1,43 @@
+---
+title: Overview - Enterprise deliveries
+description:
+  Package a LocalOps environment as a portable Helm chart that customers install and run in their own Kubernetes cluster
+---
+
+Some customers can't give you access to their cloud. They want to install your software themselves, in their own
+Kubernetes cluster, and upgrade it on their own schedule. LocalOps turns the services you run in an environment into a
+versioned Helm chart that you hand to those customers.
+
+You build and test the app in a LocalOps environment, as you would for SaaS or BYOC. When it's ready, you generate a
+chart from that environment, give each customer a license token, and share an installation page. From there, the
+customer's team installs and runs the chart in AWS, GCP, Azure, on-prem or on bare metal.
+
+See [Self-hosted delivery](/use-cases/self-hosted) for how this compares to BYOC, where your team runs the app in the
+customer's cloud.
+
+## How it works
+
+1. **Build and test** your services in a LocalOps environment.
+2. **Generate a chart** from that environment, with a name, a version and a changelog.
+3. **Create a license token** for each customer. The token authenticates every pull of the chart and its private images,
+   and counts installations.
+4. **Share the installation page** and the token. The page has the commands and `values.yaml` the customer needs.
+5. **Release new versions** by generating the chart again. Customers upgrade with `helm upgrade`.
+
+## What the customer's team sets up
+
+A LocalOps environment comes with an ingress controller, TLS certificates, logs and metrics. A customer's cluster
+usually doesn't, so the operators installing your chart set these up themselves. Point them to the guides below, or copy
+them into your own installation docs.
+
+## Guides
+
+<CardGroup cols={2}>
+  <Card title="Publish charts with license tokens" icon="key" href="/publish-helm-charts/license-tokens">
+    Generate a chart, create license tokens and share the installation page.
+  </Card>
+  <Card title="Set up monitoring and ingress" icon="chart-line" href="/publish-helm-charts/monitoring">
+    A guide to share with customers. They install Alloy, Loki, Prometheus, Grafana and an ingress next to your chart,
+    and give your team a Grafana login to monitor it.
+  </Card>
+</CardGroup>

@@ -168,13 +168,21 @@
               },
               "environment/services/docker",
               "environment/services/helm-charts",
-              "environment/services/publish-helm-charts",
               "environment/services/micro-services",
               "environment/services/beam-clustering",
               "environment/services/secrets",
               "environment/services/custom-domain",
               "environment/services/client-ip",
               "environment/services/delete"
+            ]
+          },
+          {
+            "group": "Publishing Helm charts",
+            "icon": "dharmachakra",
+            "pages": [
+              "publish-helm-charts/overview",
+              "publish-helm-charts/license-tokens",
+              "publish-helm-charts/monitoring"
             ]
           },
           {
@@ -300,6 +308,10 @@
     }
   },
   "redirects": [
+    {
+      "source": "/environment/services/publish-helm-charts",
+      "destination": "/publish-helm-charts/license-tokens"
+    },
     {
       "source": "/team/deactivate-user",
       "destination": "/team/remove-user"
