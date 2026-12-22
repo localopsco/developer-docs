@@ -1,4 +1,4 @@
-// Observability coverage for /migrate-to-aws/compare: one bar per option, one segment per signal.
+// Observability coverage for /compare: one bar per option, one segment per signal.
 // A segment is 'free' (solid), 'paid' (striped: add-on or usage-billed), 'preview' (dashed) or 'none' (gray outline).
 export const ObservabilityCoverageDiagram = () => {
   const signals = ['Metrics', 'Logs', 'Traces', 'Dashboards'];

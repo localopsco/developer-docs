@@ -1,4 +1,4 @@
-// 2x2 positioning map for /migrate-to-aws/compare: who the customers are (x) and how dynamic the workload is (y).
+// 2x2 positioning map for /compare: who the customers are (x) and how dynamic the workload is (y).
 // Each platform is a circle placed where it fits best. Hover shows what it suits.
 export const PlatformMapDiagram = () => {
   const [hover, setHover] = useState(null);

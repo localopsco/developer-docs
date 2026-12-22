@@ -1,4 +1,4 @@
-// Delivery coverage for /migrate-to-aws/compare: one card per option, one circle per delivery path.
+// Delivery coverage for /compare: one card per option, one circle per delivery path.
 // A path is 'full' (filled), 'partial' (half filled) or 'none' (outline only).
 export const DeliveryCoverageDiagram = () => {
   const paths = [

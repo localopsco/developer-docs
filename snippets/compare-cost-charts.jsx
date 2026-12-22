@@ -1,4 +1,4 @@
-// Cost charts for /migrate-to-aws/compare. 40 vCPU and 80 GB running 24/7 for 30 days, December 2026 list prices.
+// Cost charts for /compare. 40 vCPU and 80 GB running 24/7 for 30 days, December 2026 list prices.
 // `grows` scales 30% a year with compute (compute, memory, LocalOps platform fee).
 // `flat` stays fixed (enterprise support, plan fees, minus the LocalOps free tier).
 

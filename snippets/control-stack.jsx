@@ -1,4 +1,4 @@
-// Two-stack diagram for /migrate-to-aws/compare: who controls each layer, LocalOps + AWS vs the PaaS options.
+// Two-stack diagram for /compare: who controls each layer, LocalOps + AWS vs the PaaS options.
 export const ControlStackDiagram = () => {
   const layers = [
     'App code and config',

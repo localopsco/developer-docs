@@ -1,4 +1,4 @@
-// Support matrix for /migrate-to-aws/compare: one row per option, a dot per channel and a bar for the fastest
+// Support matrix for /compare: one row per option, a dot per channel and a bar for the fastest
 // published response. Dots are 'full' (every plan), 'partial' (paid or Enterprise only) or 'none' (not offered).
 export const SupportCoverageDiagram = () => {
   const channels = ['Email', 'Chat', 'Slack', 'Teams'];

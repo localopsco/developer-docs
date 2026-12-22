@@ -19,7 +19,7 @@
             "pages": [
               "index",
               "howitworks",
-              "migrate-to-aws/compare",
+              "compare",
               "environment/shared-responsibilities",
               "free-tier",
               "support",
