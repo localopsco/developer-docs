@@ -32,6 +32,12 @@ export const DeliveryCoverageDiagram = () => {
       cover: ['full', 'partial', 'none', 'none'],
       note: 'Single tenant is a separate Worker on shared infra',
     },
+    {
+      key: 'fly',
+      name: 'Fly.io',
+      cover: ['full', 'partial', 'none', 'none'],
+      note: 'Single tenant is a separate app on shared infra',
+    },
   ];
   const count = (c) => c.filter((s) => s === 'full').length;
   const Dot = ({ state, i }) => {
@@ -69,6 +75,7 @@ export const DeliveryCoverageDiagram = () => {
         .lo-cover .card.v-vercel:hover { background: linear-gradient(135deg, rgba(0,0,0,.12), rgba(0,0,0,.02)); border-color: rgba(0,0,0,.4); }
         .dark .lo-cover .card.v-vercel:hover { background: linear-gradient(135deg, rgba(255,255,255,.16), rgba(255,255,255,.03)); border-color: rgba(255,255,255,.45); }
         .lo-cover .card.v-railway:hover { background: linear-gradient(135deg, rgba(133,59,206,.20), rgba(192,73,200,.05)); border-color: rgba(133,59,206,.55); }
+        .lo-cover .card.v-fly:hover { background: linear-gradient(135deg, rgba(124,58,237,.20), rgba(217,70,239,.05)); border-color: rgba(124,58,237,.55); }
         .lo-cover .card.v-cloudflare:hover { background: linear-gradient(135deg, rgba(243,128,32,.22), rgba(251,173,65,.06)); border-color: rgba(243,128,32,.6); }
         .lo-cover .top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
         .lo-cover .top b { font-size: 13px; }

@@ -20,6 +20,7 @@ export const PlatformMapDiagram = () => {
       side: 'right',
     },
     { name: 'Railway', x: 0.34, y: 0.8, color: 3, fit: 'Long-running servers and databases', side: 'right' },
+    { name: 'Fly.io', x: 0.16, y: 0.9, color: 5, fit: 'Long-running containers close to users', side: 'right' },
     { name: 'LocalOps + AWS/GCP', x: 0.8, y: 0.8, color: 1, fit: 'B2B apps that pass security reviews', side: 'left' },
   ];
   const quadrants = [
@@ -44,10 +45,10 @@ export const PlatformMapDiagram = () => {
     <div className="lo-map">
       <style>{`
         .lo-map { --surface: #ffffff; --ink: #191919; --ink-2: #666666; --grid: #d9d9d9; --tint: #f6f7f9;
-          --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600;
+          --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac;
           position: relative; margin: 1.25rem 0; font-size: 12px; color: var(--ink); }
         .dark .lo-map { --surface: #0f1117; --ink: #efefef; --ink-2: #9c9c9c; --grid: #3a3d45; --tint: #161922;
-          --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; }
+          --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; }
         .lo-map > svg { width: 100%; height: auto; display: block; overflow: visible; }
         .lo-map .tip { position: absolute; pointer-events: none; background: var(--surface); color: var(--ink);
           border: 1px solid var(--grid); border-radius: 6px; padding: 6px 10px; box-shadow: 0 4px 16px rgba(0,0,0,.12);

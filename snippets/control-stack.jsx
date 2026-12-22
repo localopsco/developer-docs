@@ -11,7 +11,7 @@ export const ControlStackDiagram = () => {
   const stacks = [
     { name: 'LocalOps + AWS/GCP', owner: () => 'You', caption: 'All 6 layers in your cloud account' },
     {
-      name: 'Vercel, Railway, Cloudflare',
+      name: 'Vercel, Railway, Cloudflare, Fly.io',
       owner: (i) => (i === 0 ? 'You' : 'Vendor'),
       caption: 'Only your code is yours',
     },

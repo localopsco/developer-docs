@@ -11,6 +11,7 @@ export const CostOverTimeChart = () => {
     { key: 'vercel', name: 'Vercel', grows: 4297, flat: 4099, color: 2 },
     { key: 'railway', name: 'Railway', grows: 1600, flat: 6799, color: 3 },
     { key: 'cloudflare', name: 'Cloudflare (without support)', grows: 2887, flat: 5, color: 4 },
+    { key: 'fly', name: 'Fly.io', grows: 1320, flat: 2500, color: 5 },
   ];
   const fmtK = (v) => '$' + Math.round(v / 1000) + 'k';
   const fmtUsd = (v) => '$' + Math.round(v).toLocaleString('en-US');
@@ -187,6 +188,7 @@ export const MonthlyBreakdownChart = () => {
     { key: 'vercel', name: 'Vercel', grows: 4297, flat: 4099, color: 2 },
     { key: 'railway', name: 'Railway', grows: 1600, flat: 6799, color: 3 },
     { key: 'cloudflare', name: 'Cloudflare', grows: 2887, flat: 5, color: 4 },
+    { key: 'fly', name: 'Fly.io', grows: 1320, flat: 2500, color: 5 },
   ];
   const fmtK = (v) => '$' + Math.round(v / 1000) + 'k';
   const fmtUsd = (v) => '$' + Math.round(v).toLocaleString('en-US');
@@ -213,8 +215,9 @@ export const MonthlyBreakdownChart = () => {
   const rows = [
     { key: 'railway', parts: [1600, 6799] },
     { key: 'vercel', parts: [4297, 4099] },
-    { key: 'localops', parts: [1234, 899] },
+    { key: 'fly', parts: [1320, 2500] },
     { key: 'cloudflare', parts: [2892, 0], est: [0.3, 0.35], note: 'Support has no published price' },
+    { key: 'localops', parts: [1234, 899] },
   ].map((r) => ({ ...r, ...COST_OPTIONS.find((o) => o.key === r.key) }));
   const partNames = ['Compute, memory and platform fee', 'Enterprise support', 'Support, assumed 30 to 35%'];
   const W = 600,
