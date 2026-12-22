@@ -19,10 +19,11 @@
             "pages": [
               "index",
               "howitworks",
-              "support",
-              "compatibility",
+              "migrate-to-aws/compare",
+              "environment/shared-responsibilities",
               "free-tier",
-              "environment/shared-responsibilities"
+              "support",
+              "compatibility"
             ]
           },
           {

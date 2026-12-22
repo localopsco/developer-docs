@@ -1,0 +1,182 @@
+---
+title: Notes comparing LocalOps, Vercel, Cloudflare and Railway
+sidebarTitle: Compare platforms
+description:
+  Compare cost, control and governance, software distribution and observability for Vercel, Railway, Cloudflare and
+  LocalOps on AWS or GCP.
+---
+
+import { CostOverTimeChart, MonthlyBreakdownChart } from '/snippets/compare-cost-charts.jsx';
+import { ControlStackDiagram } from '/snippets/control-stack.jsx';
+import { DeliveryCoverageDiagram } from '/snippets/delivery-coverage.jsx';
+import { ObservabilityCoverageDiagram } from '/snippets/observability-coverage.jsx';
+import { PlatformMapDiagram } from '/snippets/platform-map.jsx';
+
+Vercel, Railway and Cloudflare make the first deploy easy. This page shows what changes as a B2B product grows, and
+where LocalOps + AWS/GCP fits.
+
+## Why LocalOps?
+
+LocalOps eliminates DevOps effort while hosting applications in your cloud. You get the git-push workflow of a PaaS on
+AWS or GCP.
+
+At the sample workload below, it costs about 3.9 times less than Vercel or Railway, and less than Cloudflare before its
+support. Every layer is yours, the same app ships as SaaS, single tenant, BYOC or self-hosted, and metrics, logs and
+traces come at no extra cost.
+
+## Software distribution capabilities
+
+Enterprise buyers often ask for their own instance, or for the app to run in their cloud or on their servers. Each path
+needs a platform that can ship the same app to many places. Here's which paths each option covers.
+
+<DeliveryCoverageDiagram />
+
+- **[Multi-tenant SaaS](/use-cases/public-saas).** All customers share one deployment that you host. Every option covers
+  this.
+- **[Single tenant](/use-cases/dedicated-infrastructure).** Each customer gets their own instance, isolated from the
+  others. LocalOps gives each one a dedicated VPC and cluster. On the other three, it's a separate project or Worker on
+  shared infrastructure.
+- **[BYOC distr.](/use-cases/byoc)** Your app runs inside the customer's own AWS, GCP or Azure account, so their data
+  never leaves it. Only LocalOps supports this.
+- **[Self-hosted distr.](/use-cases/self-hosted)** The customer installs your app on their own Kubernetes, on-prem or in
+  a private cloud, from Helm charts you publish. Only LocalOps supports this.
+
+## Cost
+
+A PaaS bill is more than compute. Enterprise support with an SLA often costs more than the compute it covers. Below, one
+sample workload is priced on every option, then projected over three years.
+
+**Sample workload:** 40 vCPU and 80 GB of memory, running 24/7 for 30 days.
+
+| Monthly cost (USD)          | LocalOps + AWS/GCP | Vercel    | Railway   | Cloudflare          |
+| --------------------------- | ------------------ | --------- | --------- | ------------------- |
+| Compute and memory          | 636                | 4,297     | 1,600     | 2,887               |
+| Platform or plan fee        | 598                | 0         | 0         | 5                   |
+| Enterprise support with SLA | 899                | 4,099     | 6,799     | Custom (Enterprise) |
+| **Total per month**         | **2,133**          | **8,396** | **8,399** | **2,892** + support |
+
+How compute and memory are priced, for 720 hours:
+
+- **AWS:** 20 `t4g.medium` (2 vCPU, 4 GB) on-demand in `us-east-2` at \$0.0336 an hour, or about \$12 per vCPU with 2 GB
+  a month. That's \$484, plus \$153 for EKS, a NAT gateway, a load balancer and disks. T4g instances are burstable, so
+  this price holds while average CPU stays under their 20% baseline. On GCP, use Google Cloud list prices for similar
+  machines.
+- **Vercel:** \$0.128 per vCPU-hour of active CPU and \$0.0106 per GB-hour of memory, its lowest regional rates.
+- **Railway:** \$20 per vCPU and \$10 per GB a month.
+- **Cloudflare:** Containers at \$0.000020 per vCPU-second, \$0.0000025 per GiB-second and \$0.00000007 per GB-second of
+  disk, with CPUs busy around the clock. The largest instance is 4 vCPU and 12 GiB, with at least 3 GiB per vCPU, so 40
+  vCPU means 10 instances and 120 GiB of billed memory. Support has no published price and is left out.
+
+Vercel Pro and Railway Pro cost \$20 a month, but each includes \$20 of usage credit, so the fee nets to zero at this
+size. Cloudflare's \$5 Workers Paid plan includes the free Container usage taken off above. The LocalOps fee is after
+the [free tier](/free-tier) of 8,760 vCPU-hours and 17,520 GB-hours a month, worth about \$262. Prices as of December
+2026, with no discounts or credits.
+
+### Cost over three years
+
+The workload grows 30% a year. Compute and platform fees grow with it. Support stays flat.
+
+<CostOverTimeChart />
+
+| Total spend                | Year 1 | Year 2 | Year 3 |
+| -------------------------- | ------ | ------ | ------ |
+| LocalOps + AWS/GCP         | \$28k  | \$62k  | \$104k |
+| Vercel                     | \$108k | \$233k | \$380k |
+| Railway                    | \$103k | \$213k | \$331k |
+| Cloudflare, before support | \$39k  | \$90k  | \$157k |
+
+### Where the money goes
+
+<MonthlyBreakdownChart />
+
+- **Compute markup.** One vCPU with 2 GB, running all month, costs about \$12 on AWS, \$40 on Railway, \$72 on
+  Cloudflare Containers and \$107 on Vercel.
+- **Enterprise support.** Support with an SLA costs \$4,099 to \$6,799 a month on Vercel and Railway, more than the
+  compute it covers. On LocalOps it's \$899.
+- **Discounts work only on your own cloud.** Cloud credits, AWS Savings Plans and Spot, or GCP committed use discounts
+  and Spot VMs, lower the bill. None are in the numbers above.
+- **Where others cost less.** Cloudflare bills Container CPU only while it's busy, so mostly idle apps cost less there.
+  Workers have no egress fees. Even before support, Cloudflare costs about 1.4 times more than LocalOps for this
+  workload.
+
+## Control and governance
+
+On a PaaS, the vendor owns the cloud account your app runs in. That decides who holds the keys, where data lives and
+what you can show in a security review. Here's which layers of the stack you control on each option.
+
+<ControlStackDiagram />
+
+- **Blue layers are under your control.** On LocalOps + AWS/GCP, every layer runs in your AWS or GCP account, and you
+  control all of them.
+- **Gray layers belong to the vendor.** On Vercel, Railway and Cloudflare, you control your code and settings. The rest
+  runs in the vendor's account.
+- **The bottom layers decide enterprise deals.** Security reviews, data residency and BYOC depend on who owns the
+  network, the keys and the account.
+
+|                         | LocalOps + AWS/GCP                                         | Vercel                                   | Railway                            | Cloudflare                         |
+| ----------------------- | ---------------------------------------------------------- | ---------------------------------------- | ---------------------------------- | ---------------------------------- |
+| Cloud account           | Yours                                                      | Vercel's                                 | Railway's                          | Cloudflare's                       |
+| Network                 | Dedicated VPC per environment, private subnets             | Shared. Private networking is Enterprise | Private network on shared hardware | Shared network. No VPC of your own |
+| IAM, keys, audit trail  | Your IAM, KMS and audit logs                               | Vercel's                                 | Railway's                          | Cloudflare's                       |
+| Regions                 | AWS and GCP regions worldwide                              | 19                                       | 4                                  | Cloudflare picks where Workers run |
+| Runtime limits          | None. Any machine size                                     | Functions: 800 s and 4 GB on Pro         | Volume and log caps                | Workers: 128 MB memory, 5 min CPU  |
+| Databases               | RDS, ElastiCache, SQS, Cloud SQL, Memorystore, in your VPC | Marketplace providers                    | Containers on Railway volumes      | D1, 10 GB per database             |
+| Extend the platform     | [Terraform](/environment/extend-with-iac), CloudFormation  | Not available                            | Railway features only              | Cloudflare products only           |
+| Security reviews        | Show your own VPC and IAM. LocalOps is [SOC 2](/security)  | Point to Vercel's reports                | Point to Railway's reports         | Point to Cloudflare's reports      |
+| Leave without a rewrite | [Eject](/environment/eject) and keep running               | Re-platform functions and config         | Move services and data             | Rewrite code built on Workers APIs |
+
+## Observability
+
+When something breaks, the team needs metrics, logs and traces in one place. On a PaaS, that often means paid add-ons
+and data kept in the vendor's cloud. Here's what each option includes, and what it costs.
+
+<ObservabilityCoverageDiagram />
+
+- **LocalOps + AWS/GCP.** Every environment ships Prometheus, Loki, Tempo and Grafana, with ready-made dashboards and
+  [alerts](/environment/monitoring/alerts). Send traces over OpenTelemetry. It all runs in your VPC with no license fee.
+- **Vercel.** 30-day logs need Observability Plus, at \$1.20 per million events. Traces and longer history go to a third
+  party through drains, at \$0.50 per GB.
+- **Railway.** Logs are kept 7 days on Hobby and 30 on Pro. OpenTelemetry tracing is in preview.
+- **Cloudflare.** Logs and traces are kept 7 days by default, billed by usage past the included quota.
+
+## When to choose each of these platforms
+
+Each platform is a good fit for some teams. Pick based on who your customers are and how your workload runs.
+
+<PlatformMapDiagram />
+
+**Choose Vercel when** you ship a Next.js front end or marketing site, traffic is spiky, and no customer asks where
+their data lives.
+
+**Choose Railway when** you need a prototype or internal tool with a database in minutes, and 4 regions are enough.
+
+**Choose Cloudflare when** the work is short requests at the edge, apps sit idle most of the day, or egress is your
+biggest cost.
+
+**Choose LocalOps + AWS/GCP when** you sell to businesses that run security reviews, need a VPC, a region or a dedicated
+instance, and your workload runs steady through the day.
+
+### Why these platforms fall short for B2B apps
+
+- **Security reviews.** Buyers ask where data lives, who holds the keys and how the network is isolated. On a PaaS, the
+  answer is "in the vendor's account". With LocalOps, review the [architecture](/howitworks) and get a pre-filled CAIQ
+  questionnaire by contacting [support@localops.co](mailto:support@localops.co).
+- **Enterprise deals.** Single tenant, BYOC and self-hosted deliveries aren't available on any of the three.
+- **Cost at scale.** At the sample workload, Vercel and Railway cost about 3.9 times more. Cloudflare costs about 1.4
+  times more, before enterprise support at a custom price.
+- **Platform limits.** Function timeouts, memory caps, a 10 GB database or 4 regions turn into rewrites as the product
+  grows.
+
+## Next step
+
+Evaluate LocalOps in your own AWS or GCP account, on your real workload, before you commit.
+
+<CardGroup cols={2}>
+  <Card title="Sign up for free" icon="rocket" href="https://console.localops.co/signup">
+    Start on the free tier: 8,760 vCPU-hours and 17,520 GB-hours every month, enough for two environments such as
+    staging and production. No time limit and no credit card.
+  </Card>
+  <Card title="Schedule a call" icon="calendar" href="https://go.localops.co/tour">
+    Plan a 30-day evaluation with our team, with no commitment. We set it up with you.
+  </Card>
+</CardGroup>
