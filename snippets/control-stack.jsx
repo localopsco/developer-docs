@@ -9,7 +9,11 @@ export const ControlStackDiagram = () => {
     'Cloud account',
   ];
   const stacks = [
-    { name: 'LocalOps + AWS/GCP', owner: () => 'You', caption: 'All 6 layers in your cloud account' },
+    {
+      name: 'LocalOps + your AWS/GCP account',
+      owner: (i) => (i >= 1 ? 'Managed' : 'You'),
+      caption: 'All 6 layers in your cloud account',
+    },
     {
       name: 'Vercel, Railway, Cloudflare, Fly.io',
       owner: (i) => (i === 0 ? 'You' : 'Vendor'),
@@ -43,7 +47,8 @@ export const ControlStackDiagram = () => {
               {layers.map((name, li) => {
                 const y = top + li * (rowH + rowGap);
                 const who = st.owner(li);
-                const yours = who === 'You';
+                const yours = who !== 'Vendor';
+                const managed = who === 'Managed';
                 return (
                   <g key={name}>
                     <rect
@@ -52,8 +57,8 @@ export const ControlStackDiagram = () => {
                       width={colW}
                       height={rowH}
                       rx="4"
-                      fill={yours ? 'var(--you)' : 'var(--vendor)'}
-                      fillOpacity={yours ? 0.3 : 1}
+                      fill={yours && !managed ? 'var(--you)' : 'var(--vendor)'}
+                      fillOpacity={yours && !managed ? 0.3 : 1}
                     />
                     {yours && <rect x={x} y={y} width="4" height={rowH} rx="1" fill="var(--you)" />}
                     <text x={x + 14} y={y + rowH / 2 + 4} fill={yours ? 'var(--ink)' : 'var(--ink-2)'}>
