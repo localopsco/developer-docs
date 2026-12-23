@@ -10,7 +10,7 @@ export const ControlStackDiagram = () => {
   ];
   const stacks = [
     {
-      name: 'LocalOps + AWS/GCP',
+      name: 'LocalOps + your AWS/GCP account',
       owner: (i) => (i >= 1 ? 'Managed' : 'You'),
       caption: 'All 6 layers in your cloud account',
     },
