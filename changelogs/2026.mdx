@@ -4,6 +4,31 @@ description: 'A log of all our updates as we ship. See our [roadmap](https://git
 mode: center
 ---
 
+<Update label="December 24, 2026">
+
+## Autoscaling headroom, per-tab projects and stronger sign-in
+
+### Infrastructure
+
+- **Default node group scales to 6 nodes** - new AWS environments still start with 3 nodes, but the maximum is now 6
+  instead of 3. For existing environments, raise it under **Node Groups**.
+  [How nodes scale](/environment/services/autoscaling#where-the-new-pods-run)
+
+### Console
+
+- **Per-tab organization and project** - each tab follows its own URL, so you can work on several projects side by side.
+- **Deployment history** - each [deployment](/environment/services/deploy) now keeps the Docker image or Helm chart name
+  it ran with. Older deployments show the service's current image or chart name.
+- **Clearer sign-in messages** - you can now see whether an email code was wrong, expired or tried too many times.
+
+### Security
+
+- **Stronger email sign-in** - codes are now 6 digits, with added protection against bots and repeated guessing.
+
+Questions? Email us at support@localops.co or ping us in your Slack Connect support channel.
+
+</Update>
+
 <Update label="December 21, 2026">
 
 ## Deletion protection for environments
