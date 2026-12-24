@@ -6,7 +6,7 @@ mode: center
 
 <Update label="December 24, 2026">
 
-## Autoscaling headroom by default, and per-tab projects
+## Autoscaling headroom, per-tab projects and stricter SSO
 
 ### Infrastructure
 
@@ -19,15 +19,17 @@ mode: center
 - **Per-tab organization and project** - each tab follows its own URL, so switching in one tab no longer switches the
   others.
 - **Accurate deployment history** - each [deployment](/environment/services/deploy) keeps the Docker
-  image or Helm chart name it ran with. Older deployments still show the service's current name.
+  image or Helm chart name it ran with. Older deployments show the service's current image or chart name.
 - **Explicit load errors** - failed requests now show an error instead of an empty list or "not found". You're also told
   if you've lost access to an organization or project.
-- **Sign-in** - email codes are now 6 digits, and errors say whether a code was wrong, expired or tried too
-  many times.
+- **Clearer sign-in errors** - messages now say whether an email code was wrong, expired or tried too many times.
 
 ### Security
 
-- **Security enhancements** - strengthened security across the LocalOps platform.
+- **Stricter SSO enforcement** - if you belong to several organizations, you must complete SSO for each one that
+  requires it before you can open or manage it. [Single sign-on](/team/single-sign-on)
+- **Email sign-in protection** - codes are now 6 digits, with bot checks and limits on repeated requests and attempts.
+  If you hit a limit, the message says when to try again.
 
 Questions? Email us at support@localops.co or ping us in your Slack Connect support channel.
 
